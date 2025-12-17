@@ -1,0 +1,52 @@
+---
+- name: Install MicroK8s on Raspberry Pi 5 Ubuntu cluster
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  vars:
+    # Use the Ansible SSH user (from inventory), fallback to mcropsey
+    microk8s_user: "{{ ansible_user | default('mcropsey') }}"
+
+  tasks:
+    - name: Disable swap immediately if present
+      ansible.builtin.command: swapoff -a
+      when: ansible_swaptotal_mb | default(0) > 0
+      # If swap is 0, task is skipped; if >0, we actually changed something
+      changed_when: ansible_swaptotal_mb | default(0) > 0
+
+    - name: Comment out swap entries in /etc/fstab
+      ansible.builtin.replace:
+        path: /etc/fstab
+        # Match non-comment lines that define swap and comment them out
+        regexp: '^(?!#)(.*\s+swap\s+.*)$'
+        replace: '# \1'
+
+    - name: Ensure apt cache is up to date
+      ansible.builtin.apt:
+        update_cache: yes
+      changed_when: false
+
+    - name: Ensure snapd is installed
+      ansible.builtin.apt:
+        name: snapd
+        state: present
+
+    - name: Install MicroK8s via snap
+      ansible.builtin.command: snap install microk8s --classic
+      args:
+        creates: /snap/bin/microk8s
+
+    - name: Ensure microk8s group exists
+      ansible.builtin.group:
+        name: microk8s
+        state: present
+
+    - name: Add user to microk8s group
+      ansible.builtin.user:
+        name: "{{ microk8s_user }}"
+        groups: microk8s
+        append: yes
+
+    - name: Enable common MicroK8s add-ons (dns, storage)
+      ansible.builtin.command: microk8s enable dns storage

@@ -1,0 +1,10 @@
+cat <<EOF > .gitignore
+# Ansible secrets
+secrets.yml
+
+# Python
+__pycache__/
+*.pyc
+
+# OS junk
+.DS_Store

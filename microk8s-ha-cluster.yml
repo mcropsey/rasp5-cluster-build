@@ -1,0 +1,48 @@
+---
+- name: Form MicroK8s HA cluster
+  hosts: k8s_servers
+  become: yes
+
+  vars:
+    first_node: "{{ groups['k8s_servers'][0] }}"
+
+  tasks:
+
+    - name: Identify founder
+      debug:
+        msg: "Founder node = {{ first_node }}"
+      run_once: true
+
+    - name: Skip join on founder
+      debug:
+        msg: "I am the founder, skipping join."
+      when: inventory_hostname == first_node
+
+    - name: Generate a unique join token for THIS node
+      delegate_to: "{{ first_node }}"
+      command: microk8s add-node
+      register: addnode_out
+      when: inventory_hostname != first_node
+
+    - name: Extract IPv4 join command for THIS node
+      set_fact:
+        join_cmd: >-
+          {{ addnode_out.stdout
+             | regex_search('microk8s join ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+\/[A-Za-z0-9]+\/[A-Za-z0-9]+)', '\\1') }}
+      when: inventory_hostname != first_node
+
+    - name: Debug join command
+      debug:
+        msg: "Node {{ inventory_hostname }} joining with: {{ join_cmd }}"
+      when: inventory_hostname != first_node
+
+    - name: Fail if no join command found
+      fail:
+        msg: "Could not extract IPv4 join command!"
+      when:
+        - inventory_hostname != first_node
+        - join_cmd is not defined or join_cmd == ""
+
+    - name: Join node to MicroK8s cluster as controller
+      command: "microk8s join {{ join_cmd }}"
+      when: inventory_hostname != first_node

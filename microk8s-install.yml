@@ -1,0 +1,39 @@
+---
+- name: Install MicroK8s on all Raspberry Pi nodes
+  hosts: k8s_servers
+  become: yes
+  gather_facts: yes
+
+  vars:
+    microk8s_user: "{{ ansible_user | default('mcropsey') }}"
+
+  tasks:
+    - name: Disable swap immediately
+      command: swapoff -a
+      when: ansible_swaptotal_mb | default(0) > 0
+
+    - name: Disable swap permanently in fstab
+      replace:
+        path: /etc/fstab
+        regexp: '^(?!#)(.*\s+swap\s+.*)$'
+        replace: '# \1'
+
+    - name: Ensure snapd is installed
+      apt:
+        name: snapd
+        state: present
+        update_cache: yes
+
+    - name: Install MicroK8s
+      command: snap install microk8s --classic
+      args:
+        creates: /snap/bin/microk8s
+
+    - name: Ensure user is in microk8s group
+      user:
+        name: "{{ microk8s_user }}"
+        groups: microk8s
+        append: yes
+
+    - name: Enable basic MicroK8s add-ons
+      command: microk8s enable dns storage

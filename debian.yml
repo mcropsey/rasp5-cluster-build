@@ -1,0 +1,62 @@
+---
+- name: Configure Ubuntu Server with Updates, Packages, and Network Settings
+  hosts: all 
+  become: true
+
+  tasks:
+    - name: Update apt package cache
+      apt:
+        update_cache: yes
+      # This task uses the 'apt' module to update the package list.
+
+    - name: Upgrade all apt packages
+      apt:
+        upgrade: dist
+      # This task uses the 'apt' module to perform a full system upgrade.
+
+    - name: Install essential packages including neovim
+      apt:
+        name:
+          - apache2
+          - docker.io
+          - btop
+          - htop
+          - net-tools
+          - python3
+          - wget
+          - curl
+          - git
+          - neovim # **Added neovim to the list of packages to install**
+        state: present
+      # This task uses the 'apt' module to ensure the specified packages are installed.
+      # If a package is already installed, 'state: present' ensures it remains.
+
+
+    - name: Ensure SSH server is installed
+      apt:
+        name: openssh-server
+        state: present
+      # This task ensures the OpenSSH server package is installed.
+
+    - name: Ensure SSH service is enabled and running
+      service:
+        name: ssh
+        state: started
+        enabled: yes
+      # This task uses the 'service' module to ensure the SSH service is running and enabled to start on boot.
+
+    - name: Install NTP package on Debian
+      ansible.builtin.apt:
+        name: systemd-timesyncd
+        state: present
+        update_cache: true
+
+    - name: Ensure NTP is enabled and started on Debian and CentOS
+      ansible.builtin.service:
+        name: systemd-timesyncd  
+        state: started
+        enabled: true
+
+
+
+

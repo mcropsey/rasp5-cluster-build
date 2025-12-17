@@ -1,0 +1,10 @@
+---
+- name: Reboot all servers in inventory
+  hosts: all
+  become: true
+  tasks:
+
+    - name: Reboot the server
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+        test_command: whoami
